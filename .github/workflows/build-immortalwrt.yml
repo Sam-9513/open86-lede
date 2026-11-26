@@ -1,0 +1,98 @@
+name: Build-ImmortalWrt
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'ImmortalWrt 源码分支 (默认 master 最新版，也可填 openwrt-24.10 等稳定版)'
+        required: true
+        default: 'master'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build_immortalwrt:
+    name: Build ImmortalWrt Firmware
+    runs-on: ubuntu-22.04
+
+    steps:
+      # 1. 释放虚拟机磁盘空间
+      - name: Free Disk Space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
+
+      # 2. 拉取你自己的独立配置仓库到 config 目录
+      - name: Checkout Config Repository
+        uses: actions/checkout@v4
+        with:
+          path: config
+
+      # 3. 安装编译环境依赖
+      - name: Install Dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo -E apt-get -qq update
+          sudo -E apt-get -qq install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential bzip2 ccache clang cmake cpio curl device-tree-compiler flex gawk gcc-multilib g++-multilib gettext genisoimage git gperf haveged help2man intltool libc6-dev-i386 libelf-dev libfuse-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses5-dev libncursesw5-dev libpython3-dev libreadline-dev libssl-dev libtool llvm lrzsz msmtp ninja-build p7zip p7zip-full patch pkgconf python3 python3-pyelftools python3-setuptools qemu-utils rsync scons squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev
+          sudo -E apt-get -qq autoremove --purge
+          sudo -E apt-get -qq clean
+          sudo timedatectl set-timezone "Asia/Shanghai"
+
+      # 4. 克隆 ImmortalWrt 官方最新源码
+      - name: Clone ImmortalWrt Source
+        run: |
+          git clone --depth=1 -b ${{ github.event.inputs.branch }} https://github.com openwrt
+
+      # 5. 追加第三方插件源并更新安装 Feeds
+      - name: Update and Install Feeds
+        working-directory: ./openwrt
+        run: |
+          echo 'src-git passwall_packages https://github.com' >> feeds.conf.default
+          echo 'src-git passwall https://github.com' >> feeds.conf.default
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      # 6. 复制你的 my.config 并生成完整配置
+      - name: Load Custom Configuration
+        working-directory: ./openwrt
+        run: |
+          cp -f ../config/my.config .config
+          make defconfig
+
+      # 7. 下载源码包并清理残缺文件
+      - name: Download Packages
+        working-directory: ./openwrt
+        run: |
+          make download -j16
+          find dl -size -1024c -exec ls -l {} \;
+          find dl -size -1024c -exec rm -f {} \;
+
+      # 8. 编译固件
+      - name: Compile Firmware
+        working-directory: ./openwrt
+        run: |
+          make -j$(nproc) || make -j1 V=s
+          echo "======================="
+          df -h
+          echo "======================="
+
+      # 9. 清理冗余包目录，仅保留刷机固件
+      - name: Prepare Firmware
+        working-directory: ./openwrt
+        run: |
+          rm -rf $(find ./bin/targets/ -type d -name "packages")
+
+      # 10. 上传最终固件产物
+      - name: Upload Firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImmortalWrt_x86_64_firmware
+          path: ./openwrt/bin/targets/

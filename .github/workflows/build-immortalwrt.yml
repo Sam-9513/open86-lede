@@ -49,7 +49,7 @@ jobs:
       # 4. 克隆 ImmortalWrt 官方最新源码
       - name: Clone ImmortalWrt Source
         run: |
-          git clone --depth=1 -b ${{ github.event.inputs.branch }} https://github.com openwrt
+          git clone --depth=1 -b ${{ github.event.inputs.branch }} https://github.com/immortalwrt/immortalwrt.git openwrt
 
       # 5. 追加第三方插件源并更新安装 Feeds
       - name: Update and Install Feeds

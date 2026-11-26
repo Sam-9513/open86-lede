@@ -55,8 +55,6 @@ jobs:
       - name: Update and Install Feeds
         working-directory: ./openwrt
         run: |
-          echo 'src-git passwall_packages https://github.com' >> feeds.conf.default
-          echo 'src-git passwall https://github.com' >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 

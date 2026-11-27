@@ -15,7 +15,7 @@ permissions:
 jobs:
   build_immortalwrt:
     name: Build ImmortalWrt Firmware
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     steps:
       # 1. 释放虚拟机磁盘空间

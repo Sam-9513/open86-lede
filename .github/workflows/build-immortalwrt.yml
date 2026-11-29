@@ -82,15 +82,18 @@ jobs:
           df -h
           echo "======================="
 
-      # 9. 清理冗余包目录，仅保留刷机固件
+      # 9. 清理冗余包目录及多余镜像，仅保留 combined 刷机固件
       - name: Prepare Firmware
         working-directory: ./openwrt
         run: |
           rm -rf $(find ./bin/targets/ -type d -name "packages")
+          find ./bin/targets/ -type f ! -name "*combined*.img.gz" -delete
 
       # 10. 上传最终固件产物
       - name: Upload Firmware
         uses: actions/upload-artifact@v4
         with:
           name: ImmortalWrt_x86_64_firmware
-          path: ./openwrt/bin/targets/
+          path: ./openwrt/bin/targets/*/*/*combined*.img.gz
+          retention-days: 7
+
